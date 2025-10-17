@@ -1,0 +1,39 @@
+﻿@model ClinicManagementSystem.ViewModels.PatientViewModel
+
+<h2>Register Patient</h2>
+
+<form asp-action="RegisterPatient" method="post">
+    <div class="mb-2">
+        <label>Full Name</label>
+        <input asp-for="FullName" class="form-control" />
+        <span asp-validation-for="FullName" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label>Gender</label>
+        <select asp-for="Gender" class="form-control">
+            <option value="">Select</option>
+            <option>Male</option>
+            <option>Female</option>
+        </select>
+        <span asp-validation-for="Gender" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label>Age</label>
+        <input asp-for="Age" class="form-control" />
+        <span asp-validation-for="Age" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label>Phone</label>
+        <input asp-for="Phone" class="form-control" />
+        <span asp-validation-for="Phone" class="text-danger"></span>
+    </div>
+    <div class="mb-2">
+        <label>Address</label>
+        <input asp-for="Address" class="form-control" />
+    </div>
+    <div class="mb-2">
+        <label>DOB</label>
+        <input asp-for="DOB" type="date" class="form-control" />
+    </div>
+    <button class="btn btn-success">Save</button>
+</form>

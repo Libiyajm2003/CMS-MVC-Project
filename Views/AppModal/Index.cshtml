@@ -1,0 +1,105 @@
+﻿@model IEnumerable<ClinicManagementSystem.Models.Appointment>
+
+@{
+    ViewData["Title"] = "Appointments";
+    var patientMMR = ViewBag.PatientMMR as string ?? "";
+}
+
+<h2>Appointments</h2>
+
+<div class="mb-3">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addAppointmentModal">Book Appointment</button>
+</div>
+
+<table class="table table-bordered table-striped">
+    <thead>
+        <tr>
+            <th>Token</th>
+            <th>Patient MMR</th>
+            <th>Doctor</th>
+            <th>Date</th>
+            <th>Time Slot</th>
+            <th>Consultation</th>
+            <th>Visited</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var a in Model)
+        {
+            <tr>
+                <td>@a.TokenNo</td>
+                <td>@a.PatientMMR</td>
+                <td>@a.DoctorName</td>
+                <td>@a.AppointmentDate.ToString("yyyy-MM-dd")</td>
+                <td>@a.TimeSlot</td>
+                <td>@a.ConsultationType</td>
+                <td>@(a.IsVisited ? "Visited" : "Not Visited")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- Add Appointment Modal -->
+<div class="modal fade" id="addAppointmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="addAppointmentForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Book Appointment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="PatientMMR" value="@patientMMR" />
+                    <div class="mb-2">
+                        <label>Doctor Name</label>
+                        <select name="DoctorName" class="form-control" required>
+                            <option value="">Select Doctor</option>
+                            @foreach (var d in ViewBag.Doctors)
+                            {
+                                <option value="@d.Name">@d.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label>Appointment Date</label>
+                        <input type="date" name="AppointmentDate" class="form-control" required min="@DateTime.Now.ToString("yyyy-MM-dd")" max="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="mb-2">
+                        <label>Time Slot</label>
+                        <input type="text" name="TimeSlot" class="form-control" required placeholder="e.g., 10:00 - 10:30" />
+                    </div>
+                    <div class="mb-2">
+                        <label>Consultation Type</label>
+                        <select name="ConsultationType" class="form-control" required>
+                            <option value="">Select</option>
+                            <option>General</option>
+                            <option>Specialist</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Book</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $("#addAppointmentForm").submit(function (e) {
+                e.preventDefault();
+                $.post("@Url.Action("AddAppointment", "AppModal")", $(this).serialize(), function (res) {
+                    if (res.success) {
+                        alert("Appointment booked successfully! Token: " + res.tokenNo);
+                        location.reload();
+                    } else {
+                        alert("Error booking appointment: " + res.message);
+                    }
+                });
+            });
+        });
+    </script>
+}

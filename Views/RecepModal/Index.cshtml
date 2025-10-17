@@ -1,0 +1,160 @@
+﻿@model IEnumerable<ClinicManagementSystem.ViewModels.PatientViewModel>
+
+@{
+    ViewData["Title"] = "Patients";
+}
+
+<h2>Patients List</h2>
+
+<div class="mb-3">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addPatientModal">Add Patient</button>
+</div>
+
+<table class="table table-bordered table-striped">
+    <thead>
+        <tr>
+            <th>MMR</th>
+            <th>Name</th>
+            <th>Gender</th>
+            <th>Age</th>
+            <th>Phone</th>
+            <th>Membership</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.MMRNumber</td>
+                <td>@p.FullName</td>
+                <td>@p.Gender</td>
+                <td>@p.Age</td>
+                <td>@p.Phone</td>
+                <td>@p.MembershipType ?? "None"</td>
+                <td>@(p.IsActive ? "Active" : "Inactive")</td>
+                <td>
+                    <button class="btn btn-sm btn-warning editPatientBtn" data-id="@p.PatientId">Edit</button>
+                    <button class="btn btn-sm btn-danger deletePatientBtn" data-id="@p.PatientId">Delete</button>
+                    <button class="btn btn-sm btn-success bookAppointmentBtn" data-id="@p.PatientId" data-mmr="@p.MMRNumber">Book Appointment</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- Add Patient Modal -->
+<div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="addPatientForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Patient</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label>Name</label>
+                        <input type="text" name="FullName" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label>Gender</label>
+                        <select name="Gender" class="form-control" required>
+                            <option value="">Select</option>
+                            <option>Male</option>
+                            <option>Female</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label>Age</label>
+                        <input type="number" name="Age" class="form-control" min="0" required />
+                    </div>
+                    <div class="mb-2">
+                        <label>Phone</label>
+                        <input type="tel" name="Phone" class="form-control" pattern="[0-9]{10}" required />
+                    </div>
+                    <div class="mb-2">
+                        <label>DOB</label>
+                        <input type="date" name="DOB" class="form-control" required />
+                    </div>
+                    <div class="mb-2">
+                        <label>Address</label>
+                        <textarea name="Address" class="form-control"></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label>Membership</label>
+                        <select name="MembershipId" class="form-control">
+                            <option value="">None</option>
+                            @foreach (var m in ViewBag.Memberships)
+                            {
+                                <option value="@m.MembershipId">@m.MembershipType</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Add Patient</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Patient Modal (AJAX content) -->
+<div class="modal fade" id="editPatientModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content" id="editPatientContent">
+            <!-- Loaded via AJAX -->
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            // Add Patient
+            $("#addPatientForm").submit(function (e) {
+                e.preventDefault();
+                $.post("@Url.Action("AddPatient", "RecepModal")", $(this).serialize(), function (res) {
+                    if (res.success) {
+                        if (confirm("Patient added! MMR: " + res.mmr + "\nBook appointment now?")) {
+                            window.location.href = "@Url.Action("Index", "AppModal")?mmr=" + res.mmr;
+                        } else {
+                            location.reload();
+                        }
+                    } else {
+                        alert("Error adding patient!");
+                    }
+                });
+            });
+
+            // Edit Patient
+            $(".editPatientBtn").click(function () {
+                var id = $(this).data("id");
+                $.get("@Url.Action("EditPatientModal", "RecepModal")", { patientId: id }, function (res) {
+                    $("#editPatientContent").html(res);
+                    var modal = new bootstrap.Modal(document.getElementById('editPatientModal'));
+                    modal.show();
+                });
+            });
+
+            // Delete Patient
+            $(".deletePatientBtn").click(function () {
+                if (!confirm("Are you sure?")) return;
+                var id = $(this).data("id");
+                $.post("@Url.Action("DeletePatient", "RecepModal")", { patientId: id }, function (res) {
+                    if (res.success) location.reload();
+                });
+            });
+
+            // Book Appointment
+            $(".bookAppointmentBtn").click(function () {
+                var mmr = $(this).data("mmr");
+                window.location.href = "@Url.Action("Index", "AppModal")?mmr=" + mmr;
+            });
+        });
+    </script>
+}
