@@ -41,15 +41,15 @@ namespace ClinicManagementSystem.Repositories
 
             return mmr;
         }
-
         public void EditPatient(Patient patient)
         {
             using SqlConnection con = new(_connectionString);
             con.Open();
             SqlCommand cmd = new(
                 @"UPDATE TblPatient SET FullName=@FullName, Gender=@Gender, Age=@Age,
-                  Phone=@Phone, Address=@Address, MembershipId=@MembershipId, DOB=@DOB
-                  WHERE PatientId=@PatientId", con);
+          Phone=@Phone, Address=@Address, MembershipId=@MembershipId, DOB=@DOB,
+          IsActive=@IsActive
+          WHERE PatientId=@PatientId", con);
 
             cmd.Parameters.AddWithValue("@PatientId", patient.PatientId);
             cmd.Parameters.AddWithValue("@FullName", patient.FullName);
@@ -59,6 +59,7 @@ namespace ClinicManagementSystem.Repositories
             cmd.Parameters.AddWithValue("@Address", (object?)patient.Address ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@MembershipId", (object?)patient.MembershipId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@DOB", (object?)patient.DOB ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@IsActive", patient.IsActive); // ✅ Add this line
 
             cmd.ExecuteNonQuery();
         }
