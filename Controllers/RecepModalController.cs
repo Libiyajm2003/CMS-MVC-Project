@@ -1,139 +1,221 @@
 ﻿using ClinicManagementSystem.Models;
-using ClinicManagementSystem.Services;
-using ClinicManagementSystem.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using System.Data;
+using System.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 
 namespace ClinicManagementSystem.Controllers
 {
     public class RecepModalController : Controller
     {
-        private readonly IPatientService _patientService;
-        private readonly IMembershipService _membershipService;
+        private readonly string _connectionString;
 
-        public RecepModalController(IPatientService patientService, IMembershipService membershipService)
+        public RecepModalController(IConfiguration configuration)
         {
-            _patientService = patientService;
-            _membershipService = membershipService;
+            _connectionString = configuration.GetConnectionString("MVCConnectionString");
         }
 
-        // Index - show all patients
+        // Index page - initial patient list
         public IActionResult Index()
         {
-            var patients = _patientService.GetAllPatients();
-
-            var patientVMs = patients.Select(p => new PatientViewModel
-            {
-                PatientId = p.PatientId,
-                MMRNumber = p.MMRNumber,
-                FullName = p.FullName,
-                Gender = p.Gender,
-                Age = p.Age,
-                Phone = p.Phone,
-                Address = p.Address,
-                MembershipId = p.MembershipId,
-                MembershipType = p.MembershipId != null
-                    ? _membershipService.GetMembershipById(p.MembershipId.Value)?.MembershipType
-                    : null,
-                DOB = p.DOB,
-                IsActive = p.IsActive
-            }).ToList();
-
-            ViewBag.Memberships = _membershipService.GetAllMemberships();
-            return View(patientVMs);
+            var patients = GetAllPatients();
+            return View(patients);
         }
 
-        // Add patient
-        [HttpPost]
-        public JsonResult AddPatient(PatientViewModel model)
+        // Return partial patient table (AJAX search)
+        public IActionResult GetPatients(string search)
         {
-            try
+            List<Patient> patients;
+            if (!string.IsNullOrWhiteSpace(search))
+                patients = SearchPatients(search);
+            else
+                patients = GetAllPatients();
+
+            // Return JSON
+            return Json(patients.Select(p => new {
+                p.PatientId,
+                p.MMRNumber,
+                p.FullName,
+                p.Gender,
+                p.DOB,
+                p.Phone,
+                p.Address,
+                p.Membership
+            }));
+        }
+
+
+        // Get single patient by ID (JSON)
+        [HttpGet]
+        public IActionResult GetPatientById(int id)
+        {
+            var patient = GetAllPatients().FirstOrDefault(p => p.PatientId == id);
+            if (patient == null) return NotFound();
+            return Json(patient);
+        }
+
+        // Add Patient
+        [HttpPost]
+        public IActionResult AddPatient([FromBody] Patient model)
+        {
+            if (!ModelState.IsValid) return BadRequest("Invalid data");
+
+            int? memId = null;
+            if (!string.IsNullOrWhiteSpace(model.Membership))
+                memId = GetMembershipIdByName(model.Membership);
+
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                var patient = new Patient
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_AddPatient", con))
                 {
-                    FullName = model.FullName,
-                    Gender = model.Gender,
-                    Age = model.Age,
-                    Phone = model.Phone,
-                    DOB = model.DOB,
-                    Address = model.Address,
-                    MembershipId = model.MembershipId,
-                    IsActive = model.IsActive
-                };
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@FullName", model.FullName);
+                    cmd.Parameters.AddWithValue("@Gender", model.Gender);
+                    cmd.Parameters.AddWithValue("@Phone", model.Phone ?? "");
+                    cmd.Parameters.AddWithValue("@Address", model.Address ?? "");
+                    cmd.Parameters.AddWithValue("@MembershipId", memId.HasValue ? (object)memId.Value : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@DOB", model.DOB.HasValue ? (object)model.DOB.Value : DBNull.Value);
 
-                var mmr = _patientService.AddPatient(patient); // returns MMR number
-                return Json(new { success = true, mmr });
+                    SqlParameter mmrParam = new SqlParameter("@MMRNumber", SqlDbType.NVarChar, 10)
+                    {
+                        Direction = ParameterDirection.Output
+                    };
+                    cmd.Parameters.Add(mmrParam);
+
+                    cmd.ExecuteNonQuery();
+                    model.MMRNumber = mmrParam.Value?.ToString() ?? string.Empty;
+                }
             }
-            catch (Exception ex)
-            {
-                return Json(new { success = false, message = ex.Message });
-            }
+
+            return Json(new { success = true, message = "Patient added successfully", mmr = model.MMRNumber });
         }
 
-        // Get patient for edit
-        public IActionResult EditPatient(int id)
-        {
-            var patient = _patientService.GetPatientById(id);
-            if (patient == null)
-                return Json(new { success = false, message = "Patient not found" });
-
-            return Json(new
-            {
-                success = true,
-                PatientId = patient.PatientId,
-                FullName = patient.FullName,
-                Gender = patient.Gender,
-                Age = patient.Age,
-                Phone = patient.Phone,
-                DOB = patient.DOB.HasValue ? patient.DOB.Value.ToString("yyyy-MM-dd") : "",
-                Address = patient.Address,
-                MembershipId = patient.MembershipId,
-                MMRNumber = patient.MMRNumber,
-                IsActive = patient.IsActive
-            });
-        }
-
-        // Update patient
+        // Edit Patient
         [HttpPost]
-        public JsonResult UpdatePatient(PatientViewModel model)
+        public IActionResult EditPatient([FromBody] Patient model)
         {
-            try
-            {
-                var patient = _patientService.GetPatientById(model.PatientId);
-                if (patient == null) return Json(new { success = false, message = "Patient not found" });
+            if (!ModelState.IsValid) return BadRequest("Invalid data");
 
-                patient.FullName = model.FullName;
-                patient.Gender = model.Gender;
-                patient.Age = model.Age;
-                patient.Phone = model.Phone;
-                patient.DOB = model.DOB;
-                patient.Address = model.Address;
-                patient.MembershipId = model.MembershipId;
-                patient.IsActive = model.IsActive;
+            int? memId = null;
+            if (!string.IsNullOrWhiteSpace(model.Membership))
+                memId = GetMembershipIdByName(model.Membership);
 
-                _patientService.EditPatient(patient);
-                return Json(new { success = true });
-            }
-            catch (Exception ex)
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                return Json(new { success = false, message = ex.Message });
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_EditPatient", con))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@PatientId", model.PatientId);
+                    cmd.Parameters.AddWithValue("@FullName", model.FullName);
+                    cmd.Parameters.AddWithValue("@Gender", model.Gender);
+                    cmd.Parameters.AddWithValue("@Phone", model.Phone ?? "");
+                    cmd.Parameters.AddWithValue("@Address", model.Address ?? "");
+                    cmd.Parameters.AddWithValue("@MembershipId", memId.HasValue ? (object)memId.Value : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@DOB", model.DOB.HasValue ? (object)model.DOB.Value : DBNull.Value);
+                    cmd.ExecuteNonQuery();
+                }
             }
+
+            return Json(new { success = true, message = "Patient updated successfully" });
         }
 
-        // Delete patient
+        // Delete Patient
         [HttpPost]
-        public JsonResult DeletePatient(int patientId)
+        public IActionResult DeletePatient(int id)
         {
-            try
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                var patient = _patientService.GetPatientById(patientId);
-                if (patient == null) return Json(new { success = false, message = "Patient not found" });
-
-                _patientService.DeletePatient(patientId);
-                return Json(new { success = true });
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_DeletePatient", con))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@PatientId", id);
+                    cmd.ExecuteNonQuery();
+                }
             }
-            catch (Exception ex)
+            return Json(new { success = true, message = "Patient deleted successfully" });
+        }
+
+        // ------------------- Helpers -------------------
+
+        private List<Patient> GetAllPatients()
+        {
+            var patients = new List<Patient>();
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                return Json(new { success = false, message = ex.Message });
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand(
+                    "SELECT p.*, m.MembershipType FROM TblPatient p LEFT JOIN TblMembership m ON p.MembershipId = m.MembershipId WHERE p.IsActive = 1", con))
+                using (SqlDataReader rdr = cmd.ExecuteReader())
+                {
+                    while (rdr.Read())
+                    {
+                        patients.Add(new Patient
+                        {
+                            PatientId = Convert.ToInt32(rdr["PatientId"]),
+                            MMRNumber = rdr["MMRNumber"].ToString(),
+                            FullName = rdr["FullName"].ToString(),
+                            Gender = rdr["Gender"].ToString(),
+                            Phone = rdr["Phone"].ToString(),
+                            Address = rdr["Address"] != DBNull.Value ? rdr["Address"].ToString() : null,
+                            Membership = rdr["MembershipType"] != DBNull.Value ? rdr["MembershipType"].ToString() : null,
+                            DOB = rdr["DOB"] != DBNull.Value ? Convert.ToDateTime(rdr["DOB"]) : (DateTime?)null,
+                            IsActive = Convert.ToBoolean(rdr["IsActive"])
+                        });
+                    }
+                }
+            }
+            return patients;
+        }
+
+        private List<Patient> SearchPatients(string keyword)
+        {
+            var patients = new List<Patient>();
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_SearchPatient", con))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@Keyword", keyword);
+                    using (SqlDataReader rdr = cmd.ExecuteReader())
+                    {
+                        while (rdr.Read())
+                        {
+                            patients.Add(new Patient
+                            {
+                                PatientId = Convert.ToInt32(rdr["PatientId"]),
+                                MMRNumber = rdr["MMRNumber"].ToString(),
+                                FullName = rdr["FullName"].ToString(),
+                                Gender = rdr["Gender"].ToString(),
+                                Phone = rdr["Phone"].ToString(),
+                                Address = rdr["Address"] != DBNull.Value ? rdr["Address"].ToString() : null,
+                                Membership = rdr["MembershipId"] != DBNull.Value ? rdr["MembershipId"].ToString() : null,
+                                DOB = rdr["DOB"] != DBNull.Value ? Convert.ToDateTime(rdr["DOB"]) : (DateTime?)null,
+                                IsActive = Convert.ToBoolean(rdr["IsActive"])
+                            });
+                        }
+                    }
+                }
+            }
+            return patients;
+        }
+
+        private int? GetMembershipIdByName(string membershipName)
+        {
+            if (string.IsNullOrWhiteSpace(membershipName)) return null;
+
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("SELECT MembershipId FROM TblMembership WHERE MembershipType = @Type", con))
+                {
+                    cmd.Parameters.AddWithValue("@Type", membershipName);
+                    var result = cmd.ExecuteScalar();
+                    return result != null ? Convert.ToInt32(result) : (int?)null;
+                }
             }
         }
     }

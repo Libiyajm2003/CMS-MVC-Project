@@ -1,60 +1,72 @@
 ﻿using ClinicManagementSystem.Models;
-using ClinicManagementSystem.Services;
 using Microsoft.AspNetCore.Mvc;
-using System;
+using System.Data;
+using System.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 
 namespace ClinicManagementSystem.Controllers
 {
     public class AppModalController : Controller
     {
-        private readonly IAppointmentService _appointmentService;
-        private readonly IReceptionistService _receptionistService;
+        private readonly string _connectionString;
 
-        public AppModalController(IAppointmentService appointmentService, IReceptionistService receptionistService)
+        public AppModalController(IConfiguration configuration)
         {
-            _appointmentService = appointmentService;
-            _receptionistService = receptionistService;
+            _connectionString = configuration.GetConnectionString("MVCConnectionString");
         }
 
-        // GET: List all appointments
+        // Main Index page
         public IActionResult Index()
         {
-            var appointments = _appointmentService.GetAllAppointments();
-            return View(appointments);
+            // This page will load the appointment modal via AJAX
+            return View();
         }
 
-        // GET: Book Appointment Modal
-        public IActionResult BookAppointmentModal()
+        // Load Appointment Modal Partial
+        public IActionResult GetAppointmentModal()
         {
-            var patients = _receptionistService.GetAllPatients();
-            ViewBag.Patients = patients;
-            return PartialView("_BookAppointmentModal");
+            return PartialView("_AppointmentModalPartial");
         }
 
-        // POST: Book Appointment
+        // Book Appointment (Modal POST)
         [HttpPost]
         public IActionResult BookAppointment(Appointment model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
+                return BadRequest("Invalid data");
+
+            // Only allow booking for today or tomorrow
+            if (model.AppointmentDate.Date < DateTime.Today || model.AppointmentDate.Date > DateTime.Today.AddDays(1))
             {
-                try
+                return Json(new { success = false, message = "Appointment can only be booked for today or tomorrow." });
+            }
+
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_AddAppointment", con))
                 {
-                    int token = _appointmentService.BookAppointment(model);
-                    return Json(new { success = true, token });
-                }
-                catch (Exception ex)
-                {
-                    return Json(new { success = false, message = ex.Message });
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@PatientMMR", model.PatientMMR);
+                    cmd.Parameters.AddWithValue("@DoctorId", model.DoctorId);
+                    cmd.Parameters.AddWithValue("@AppointmentDate", model.AppointmentDate);
+                    cmd.Parameters.AddWithValue("@TimeSlot", model.TimeSlot);
+                    cmd.Parameters.AddWithValue("@ConsultationType", model.ConsultationType);
+                    cmd.Parameters.AddWithValue("@UserId", model.UserId);
+
+                    SqlParameter appIdParam = new SqlParameter("@AppointmentId", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                    SqlParameter tokenParam = new SqlParameter("@TokenNo", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(appIdParam);
+                    cmd.Parameters.Add(tokenParam);
+
+                    cmd.ExecuteNonQuery();
+                    int token = (int)tokenParam.Value;
+
+                    return Json(new { success = true, message = $"Appointment booked successfully. Token No: {token}" });
                 }
             }
-            return Json(new { success = false, errors = ModelState.Values.SelectMany(v => v.Errors) });
         }
 
-        // GET: View Appointments by Patient MMR
-        public IActionResult GetAppointmentsByPatient(string mmr)
-        {
-            var appointments = _appointmentService.GetAppointmentsByPatientMMR(mmr);
-            return PartialView("_AppointmentsList", appointments);
-        }
+        // Optional: You can add more CRUD operations here later, like EditAppointment or DeleteAppointment
     }
 }

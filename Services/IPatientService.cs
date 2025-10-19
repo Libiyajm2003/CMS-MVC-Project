@@ -1,15 +1,14 @@
 ﻿using ClinicManagementSystem.Models;
 using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Interfaces
 {
     public interface IPatientService
     {
-        string AddPatient(Patient patient);
-        void EditPatient(Patient patient);
-        void DeletePatient(int patientId);
-        Patient? GetPatientById(int patientId);
-        IEnumerable<Patient> GetAllPatients();
-        void MarkVisited(int patientId); // Optional helper method
+        IEnumerable<Patient> GetPatients(string? search = null);
+        Patient? GetPatientById(int id);
+        void AddPatient(Patient patient);
+        void UpdatePatient(Patient patient);
+        void DeletePatient(int id);
     }
 }

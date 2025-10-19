@@ -1,36 +1,27 @@
 ﻿using ClinicManagementSystem.Models;
-using ClinicManagementSystem.Repositories;
-using System;
+using ClinicManagementSystem.Repositories.Interfaces;
+using ClinicManagementSystem.Services.Interfaces;
 using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Implementations
 {
     public class AppointmentServiceImpl : IAppointmentService
     {
-        private readonly IAppointmentRepository _appointmentRepo;
+        private readonly IAppointmentRepository _appointmentRepository;
 
-        public AppointmentServiceImpl(IAppointmentRepository appointmentRepo)
+        public AppointmentServiceImpl(IAppointmentRepository appointmentRepository)
         {
-            _appointmentRepo = appointmentRepo;
+            _appointmentRepository = appointmentRepository;
         }
 
-        public int BookAppointment(Appointment appointment)
-        {
-            if (appointment.AppointmentDate.Date != DateTime.Today && appointment.AppointmentDate.Date != DateTime.Today.AddDays(1))
-                throw new Exception("Appointment can only be booked for today or tomorrow.");
+        public IEnumerable<Appointment> GetAppointments() => _appointmentRepository.GetAllAppointments();
 
-            int token = _appointmentRepo.AddAppointment(appointment);
-            return token;
-        }
+        public Appointment? GetAppointmentById(int id) => _appointmentRepository.GetAppointmentById(id);
 
-        public IEnumerable<Appointment> GetAppointmentsByPatientMMR(string mmr)
-        {
-            return _appointmentRepo.GetAppointmentsByPatientMMR(mmr);
-        }
+        public void AddAppointment(Appointment appointment) => _appointmentRepository.AddAppointment(appointment);
 
-        public IEnumerable<Appointment> GetAllAppointments()
-        {
-            return _appointmentRepo.GetAllAppointments();
-        }
+        public void UpdateAppointment(Appointment appointment) => _appointmentRepository.UpdateAppointment(appointment);
+
+        public void DeleteAppointment(int id) => _appointmentRepository.DeleteAppointment(id);
     }
 }

@@ -1,130 +1,133 @@
 ﻿using ClinicManagementSystem.Models;
+using ClinicManagementSystem.Repositories.Interfaces;
+using System.Data;
 using System.Data.SqlClient;
-using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Repositories
+namespace ClinicManagementSystem.Repositories.Implementations
 {
     public class PatientRepositoryImpl : IPatientRepository
     {
         private readonly string _connectionString;
 
-        public PatientRepositoryImpl(IConfiguration config)
+        public PatientRepositoryImpl(IConfiguration configuration)
         {
-            _connectionString = config.GetConnectionString("MVCConnectionString");
+            _connectionString = configuration.GetConnectionString("CmsASPDb");
         }
 
-        public string AddPatient(Patient patient)
+        public IEnumerable<Patient> GetAllPatients(string? search = null)
         {
-            using SqlConnection con = new(_connectionString);
-            con.Open();
-
-            // Generate MMR
-            int nextId = 1;
-            SqlCommand maxIdCmd = new("SELECT ISNULL(MAX(PatientId),0)+1 FROM TblPatient", con);
-            nextId = (int)maxIdCmd.ExecuteScalar();
-            string mmr = "MMR" + nextId.ToString("D4"); // MMR0001
-
-            SqlCommand cmd = new(
-                @"INSERT INTO TblPatient (MMRNumber, FullName, Gender, Age, Phone, Address, MembershipId, DOB, IsActive)
-                  VALUES (@MMR, @FullName, @Gender, @Age, @Phone, @Address, @MembershipId, @DOB, 1)", con);
-
-            cmd.Parameters.AddWithValue("@MMR", mmr);
-            cmd.Parameters.AddWithValue("@FullName", patient.FullName);
-            cmd.Parameters.AddWithValue("@Gender", patient.Gender);
-            cmd.Parameters.AddWithValue("@Age", patient.Age);
-            cmd.Parameters.AddWithValue("@Phone", patient.Phone);
-            cmd.Parameters.AddWithValue("@Address", (object?)patient.Address ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@MembershipId", (object?)patient.MembershipId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@DOB", (object?)patient.DOB ?? DBNull.Value);
-
-            cmd.ExecuteNonQuery();
-
-            return mmr;
-        }
-        public void EditPatient(Patient patient)
-        {
-            using SqlConnection con = new(_connectionString);
-            con.Open();
-            SqlCommand cmd = new(
-                @"UPDATE TblPatient SET FullName=@FullName, Gender=@Gender, Age=@Age,
-          Phone=@Phone, Address=@Address, MembershipId=@MembershipId, DOB=@DOB,
-          IsActive=@IsActive
-          WHERE PatientId=@PatientId", con);
-
-            cmd.Parameters.AddWithValue("@PatientId", patient.PatientId);
-            cmd.Parameters.AddWithValue("@FullName", patient.FullName);
-            cmd.Parameters.AddWithValue("@Gender", patient.Gender);
-            cmd.Parameters.AddWithValue("@Age", patient.Age);
-            cmd.Parameters.AddWithValue("@Phone", patient.Phone);
-            cmd.Parameters.AddWithValue("@Address", (object?)patient.Address ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@MembershipId", (object?)patient.MembershipId ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@DOB", (object?)patient.DOB ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@IsActive", patient.IsActive); // ✅ Add this line
-
-            cmd.ExecuteNonQuery();
-        }
-
-        public void DeletePatient(int patientId)
-        {
-            using SqlConnection con = new(_connectionString);
-            con.Open();
-            SqlCommand cmd = new("UPDATE TblPatient SET IsActive=0 WHERE PatientId=@PatientId", con);
-            cmd.Parameters.AddWithValue("@PatientId", patientId);
-            cmd.ExecuteNonQuery();
-        }
-
-        public Patient? GetPatientById(int patientId)
-        {
-            using SqlConnection con = new(_connectionString);
-            con.Open();
-            SqlCommand cmd = new("SELECT * FROM TblPatient WHERE PatientId=@Id", con);
-            cmd.Parameters.AddWithValue("@Id", patientId);
-
-            using var reader = cmd.ExecuteReader();
-            if (reader.Read())
+            var patients = new List<Patient>();
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                return new Patient
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand(
+                    search != null ? "sp_SearchPatient" : "SELECT p.*, m.MembershipType FROM TblPatient p LEFT JOIN TblMembership m ON p.MembershipId = m.MembershipId WHERE p.IsActive = 1", con))
                 {
-                    PatientId = (int)reader["PatientId"],
-                    MMRNumber = reader["MMRNumber"].ToString()!,
-                    FullName = reader["FullName"].ToString()!,
-                    Gender = reader["Gender"].ToString()!,
-                    Age = (int)reader["Age"],
-                    Phone = reader["Phone"].ToString()!,
-                    Address = reader["Address"].ToString(),
-                    MembershipId = reader["MembershipId"] == DBNull.Value ? null : (int?)reader["MembershipId"],
-                    DOB = reader["DOB"] == DBNull.Value ? null : (DateTime?)reader["DOB"],
-                    IsActive = (bool)reader["IsActive"]
-                };
+                    cmd.CommandType = search != null ? CommandType.StoredProcedure : CommandType.Text;
+                    if (search != null)
+                        cmd.Parameters.AddWithValue("@Keyword", search);
+
+                    using (SqlDataReader rdr = cmd.ExecuteReader())
+                    {
+                        while (rdr.Read())
+                        {
+                            patients.Add(new Patient
+                            {
+                                PatientId = Convert.ToInt32(rdr["PatientId"]),
+                                MMRNumber = rdr["MMRNumber"].ToString(),
+                                FullName = rdr["FullName"].ToString(),
+                                Gender = rdr["Gender"].ToString(),
+                                Phone = rdr["Phone"].ToString(),
+                                Address = rdr["Address"].ToString(),
+                                Membership = rdr["MembershipType"] != DBNull.Value ? rdr["MembershipType"].ToString() : null,
+                                DOB = rdr["DOB"] != DBNull.Value ? Convert.ToDateTime(rdr["DOB"]) : null,
+                                IsActive = Convert.ToBoolean(rdr["IsActive"])
+                            });
+                        }
+                    }
+                }
             }
-            return null;
+            return patients;
         }
 
-        public IEnumerable<Patient> GetAllPatients()
+        public Patient? GetPatientById(int id)
         {
-            List<Patient> list = new();
-            using SqlConnection con = new(_connectionString);
-            con.Open();
-            SqlCommand cmd = new("SELECT * FROM TblPatient WHERE IsActive=1", con);
+            return GetAllPatients().FirstOrDefault(p => p.PatientId == id);
+        }
 
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
+        public void AddPatient(Patient patient)
+        {
+            using (SqlConnection con = new SqlConnection(_connectionString))
             {
-                list.Add(new Patient
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_AddPatient", con))
                 {
-                    PatientId = (int)reader["PatientId"],
-                    MMRNumber = reader["MMRNumber"].ToString()!,
-                    FullName = reader["FullName"].ToString()!,
-                    Gender = reader["Gender"].ToString()!,
-                    Age = (int)reader["Age"],
-                    Phone = reader["Phone"].ToString()!,
-                    Address = reader["Address"].ToString(),
-                    MembershipId = reader["MembershipId"] == DBNull.Value ? null : (int?)reader["MembershipId"],
-                    DOB = reader["DOB"] == DBNull.Value ? null : (DateTime?)reader["DOB"],
-                    IsActive = (bool)reader["IsActive"]
-                });
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@FullName", patient.FullName);
+                    cmd.Parameters.AddWithValue("@Gender", patient.Gender);
+                    cmd.Parameters.AddWithValue("@Phone", patient.Phone);
+                    cmd.Parameters.AddWithValue("@Address", patient.Address ?? "");
+                    cmd.Parameters.AddWithValue("@MembershipId", patient.Membership != null ? GetMembershipId(patient.Membership) : (object)DBNull.Value);
+                    cmd.Parameters.AddWithValue("@DOB", patient.DOB.HasValue ? patient.DOB.Value : (object)DBNull.Value);
+
+                    SqlParameter mmrParam = new SqlParameter("@MMRNumber", SqlDbType.NVarChar, 10) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(mmrParam);
+
+                    cmd.ExecuteNonQuery();
+                    patient.MMRNumber = mmrParam.Value.ToString();
+                }
             }
-            return list;
+        }
+
+        public void UpdatePatient(Patient patient)
+        {
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_EditPatient", con))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@PatientId", patient.PatientId);
+                    cmd.Parameters.AddWithValue("@FullName", patient.FullName);
+                    cmd.Parameters.AddWithValue("@Gender", patient.Gender);
+                    cmd.Parameters.AddWithValue("@Phone", patient.Phone);
+                    cmd.Parameters.AddWithValue("@Address", patient.Address ?? "");
+                    cmd.Parameters.AddWithValue("@MembershipId", patient.Membership != null ? GetMembershipId(patient.Membership) : (object)DBNull.Value);
+                    cmd.Parameters.AddWithValue("@DOB", patient.DOB.HasValue ? patient.DOB.Value : (object)DBNull.Value);
+
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public void DeletePatient(int id)
+        {
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("sp_DeletePatient", con))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("@PatientId", id);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        // Helper to get MembershipId from Membership name
+        private int? GetMembershipId(string membershipName)
+        {
+            using (SqlConnection con = new SqlConnection(_connectionString))
+            {
+                con.Open();
+                using (SqlCommand cmd = new SqlCommand("SELECT MembershipId FROM TblMembership WHERE MembershipType = @Type", con))
+                {
+                    cmd.Parameters.AddWithValue("@Type", membershipName);
+                    var result = cmd.ExecuteScalar();
+                    return result != null ? Convert.ToInt32(result) : null;
+                }
+            }
         }
     }
 }
+

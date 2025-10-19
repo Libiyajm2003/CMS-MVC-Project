@@ -1,11 +1,14 @@
 ﻿using ClinicManagementSystem.Models;
 using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Interfaces
 {
     public interface IMembershipService
     {
-        List<Membership> GetAllMemberships();
-        Membership? GetMembershipById(int? membershipId);  // Add this method
+        IEnumerable<Membership> GetMemberships();
+        Membership? GetMembershipById(int id);
+        void AddMembership(Membership membership);
+        void UpdateMembership(Membership membership);
+        void DeleteMembership(int id);
     }
 }

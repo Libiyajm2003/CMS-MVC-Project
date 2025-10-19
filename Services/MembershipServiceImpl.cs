@@ -1,9 +1,9 @@
 ﻿using ClinicManagementSystem.Models;
-using ClinicManagementSystem.Repositories;
+using ClinicManagementSystem.Repositories.Interfaces;
+using ClinicManagementSystem.Services.Interfaces;
 using System.Collections.Generic;
-using System.Linq;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Implementations
 {
     public class MembershipServiceImpl : IMembershipService
     {
@@ -14,16 +14,14 @@ namespace ClinicManagementSystem.Services
             _membershipRepository = membershipRepository;
         }
 
-        public List<Membership> GetAllMemberships()
-        {
-            return _membershipRepository.GetAllMemberships();
-        }
+        public IEnumerable<Membership> GetMemberships() => _membershipRepository.GetAllMemberships();
 
-        public Membership? GetMembershipById(int? membershipId)
-        {
-            if (!membershipId.HasValue) return null;
-            return _membershipRepository.GetAllMemberships()
-                                        .FirstOrDefault(m => m.MembershipId == membershipId.Value);
-        }
+        public Membership? GetMembershipById(int id) => _membershipRepository.GetMembershipById(id);
+
+        public void AddMembership(Membership membership) => _membershipRepository.AddMembership(membership);
+
+        public void UpdateMembership(Membership membership) => _membershipRepository.UpdateMembership(membership);
+
+        public void DeleteMembership(int id) => _membershipRepository.DeleteMembership(id);
     }
 }

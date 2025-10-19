@@ -1,250 +1,226 @@
-﻿@model IEnumerable<ClinicManagementSystem.ViewModels.PatientViewModel>
-
+﻿@model IEnumerable<ClinicManagementSystem.Models.Patient>
 @{
-    ViewData["Title"] = "Patient Management";
-    var memberships = ViewBag.Memberships as IEnumerable<ClinicManagementSystem.Models.Membership>;
+    ViewData["Title"] = "Receptionist Dashboard";
 }
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" />
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
+
 <div class="container mt-4">
-    <h2 class="mb-3">Patient Management</h2>
+    <h2>Patients</h2>
 
-    <button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#addPatientModal">
-        Add New Patient
-    </button>
+    <div class="mb-3 d-flex gap-2">
+        <button class="btn btn-primary" id="btnAddPatient">Add Patient</button>
+        <input type="text" id="searchPatient" placeholder="Search patient..." class="form-control w-50" />
+    </div>
 
-    <table class="table table-bordered">
-        <thead class="table-dark">
+    <table class="table table-bordered table-striped">
+        <thead>
             <tr>
-                <th>ID</th>
-                <th>MMR Number</th>
+                <th>MMR</th>
                 <th>Name</th>
                 <th>Gender</th>
                 <th>Age</th>
                 <th>Phone</th>
                 <th>Membership</th>
-                <th>Status</th>
                 <th>Actions</th>
             </tr>
         </thead>
-        <tbody>
-            @foreach (var p in Model)
+        <tbody id="patientTableBody">
+            @if (Model != null && Model.Any())
             {
-                <tr>
-                    <td>@p.PatientId</td>
-                    <td>@p.MMRNumber</td>
-                    <td>@p.FullName</td>
-                    <td>@p.Gender</td>
-                    <td>@p.Age</td>
-                    <td>@p.Phone</td>
-                    <td>@(p.MembershipType ?? "None")</td>
-                    <td>@(p.IsActive ? "Active" : "Inactive")</td>
-                    <td>
-                        <button class="btn btn-sm btn-warning editBtn" data-id="@p.PatientId">Edit</button>
-                        <button class="btn btn-sm btn-danger deleteBtn" data-id="@p.PatientId">Delete</button>
-                    </td>
-                </tr>
+                foreach (var p in Model)
+                {
+                    <tr>
+                        <td>@p.MMRNumber</td>
+                        <td>@p.FullName</td>
+                        <td>@p.Gender</td>
+                        <td>@(p.DOB.HasValue ? (DateTime.Now.Year - p.DOB.Value.Year) : 0)</td>
+                        <td>@p.Phone</td>
+                        <td>@(string.IsNullOrEmpty(p.Membership) ? "-" : p.Membership)</td>
+                        <td>
+                            <button class="btn btn-sm btn-info btn-edit" data-id="@p.PatientId">Edit</button>
+                            <button class="btn btn-sm btn-danger btn-delete" data-id="@p.PatientId">Delete</button>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr><td colspan="7" class="text-center">No patients found.</td></tr>
             }
         </tbody>
     </table>
 </div>
 
-<!-- Add Patient Modal -->
-<div class="modal fade" id="addPatientModal" tabindex="-1" aria-hidden="true">
+<!-- Patient Modal -->
+<div class="modal fade" id="patientModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form id="addPatientForm">
-                <div class="modal-header">
-                    <h5 class="modal-title">Add New Patient</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label>Full Name</label>
-                        <input type="text" name="FullName" class="form-control" required />
-                    </div>
-                    <div class="mb-2">
-                        <label>Gender</label>
-                        <select name="Gender" class="form-control" required>
-                            <option value="">Select</option>
-                            <option>Male</option>
-                            <option>Female</option>
-                            <option>Other</option>
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label>Age</label>
-                        <input type="number" name="Age" class="form-control" />
-                    </div>
-                    <div class="mb-2">
-                        <label>Phone</label>
-                        <input type="text" name="Phone" class="form-control" />
-                    </div>
-                    <div class="mb-2">
-                        <label>DOB</label>
-                        <input type="date" name="DOB" class="form-control" />
-                    </div>
-                    <div class="mb-2">
-                        <label>Address</label>
-                        <textarea name="Address" class="form-control"></textarea>
-                    </div>
-                    <div class="mb-2">
-                        <label>Membership</label>
-                        <select name="MembershipId" class="form-control">
-                            <option value="">None</option>
-                            @foreach (var m in memberships)
-                            {
-                                <option value="@m.MembershipId">@m.MembershipType</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="form-check mt-2">
-                        <input type="checkbox" name="IsActive" value="true" class="form-check-input" checked />
-                        <label class="form-check-label">Active</label>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Save</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Edit Patient Modal -->
-<div class="modal fade" id="editPatientModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <form id="editPatientForm">
-                <div class="modal-header">
-                    <h5 class="modal-title">Edit Patient</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="PatientId" id="editPatientId" />
-
-                    <div class="mb-2">
+            <div class="modal-header">
+                <h5 class="modal-title" id="patientModalLabel">Add/Edit Patient</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="patientForm">
+                    <input type="hidden" id="PatientId" />
+                    <div class="mb-3" id="mmrDiv" style="display:none;">
                         <label>MMR Number</label>
-                        <input type="text" id="editMMRNumber" class="form-control" readonly />
+                        <input type="text" class="form-control" id="MMRNumber" readonly />
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label>Full Name</label>
-                        <input type="text" name="FullName" id="editFullName" class="form-control" required />
+                        <input type="text" class="form-control" id="FullName" required />
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label>Gender</label>
-                        <select name="Gender" id="editGender" class="form-control" required>
+                        <select class="form-control" id="Gender" required>
                             <option value="">Select</option>
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
-                            <option value="Other">Other</option>
                         </select>
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
+                        <label>Date of Birth</label>
+                        <input type="date" class="form-control" id="DOB" />
+                    </div>
+                    <div class="mb-3">
                         <label>Age</label>
-                        <input type="number" name="Age" id="editAge" class="form-control" />
+                        <input type="text" class="form-control" id="Age" readonly />
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label>Phone</label>
-                        <input type="text" name="Phone" id="editPhone" class="form-control" />
+                        <input type="text" class="form-control" id="Phone" required />
                     </div>
-                    <div class="mb-2">
-                        <label>DOB</label>
-                        <input type="date" name="DOB" id="editDOB" class="form-control" />
-                    </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label>Address</label>
-                        <textarea name="Address" id="editAddress" class="form-control"></textarea>
+                        <input type="text" class="form-control" id="Address" />
                     </div>
-                    <div class="mb-2">
+                    <div class="mb-3">
                         <label>Membership</label>
-                        <select name="MembershipId" id="editMembershipId" class="form-control">
+                        <select class="form-control" id="Membership">
                             <option value="">None</option>
-                            @foreach (var m in memberships)
-                            {
-                                <option value="@m.MembershipId">@m.MembershipType</option>
-                            }
+                            <option value="Basic">Basic</option>
+                            <option value="Silver">Silver</option>
+                            <option value="Gold">Gold</option>
+                            <option value="Platinum">Platinum</option>
                         </select>
                     </div>
-                    <div class="form-check mt-2">
-                        <input type="checkbox" name="IsActive" id="editIsActive" value="true" class="form-check-input" />
-                        <label class="form-check-label">Active</label>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary">Save Changes</button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                </div>
-            </form>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </form>
+                <div id="saveResult" class="mt-3"></div>
+            </div>
         </div>
     </div>
 </div>
 
-@section Scripts {
-    <script>
-        // ADD PATIENT
-        $("#addPatientForm").submit(function(e){
+<script>
+    (function () {
+        function loadPatients(search = '') {
+            $.get('/RecepModal/GetPatients', { search: search }, function (patients) {
+                let rows = '';
+                if (patients.length > 0) {
+                    patients.forEach(p => {
+                        rows += '<tr>';
+                        rows += `<td>${p.mmrNumber}</td>`;
+                        rows += `<td>${p.fullName}</td>`;
+                        rows += `<td>${p.gender}</td>`;
+                        const age = p.dob ? new Date().getFullYear() - new Date(p.dob).getFullYear() : 0;
+                        rows += `<td>${age}</td>`;
+                        rows += `<td>${p.phone}</td>`;
+                        rows += `<td>${p.membership || '-'}</td>`;
+                        rows += `<td><button class="btn btn-sm btn-info btn-edit" data-id="${p.patientId}">Edit</button> `;
+                        rows += `<button class="btn btn-sm btn-danger btn-delete" data-id="${p.patientId}">Delete</button></td>`;
+                        rows += '</tr>';
+                    });
+                } else {
+                    rows = '<tr><td colspan="7" class="text-center">No patients found.</td></tr>';
+                }
+                $('#patientTableBody').html(rows);
+            });
+        }
+
+        $('#searchPatient').on('keyup', function () {
+            loadPatients($(this).val());
+        });
+
+        $('#btnAddPatient').click(function () {
+            $('#patientForm')[0].reset();
+            $('#PatientId').val('');
+            $('#MMRNumber').val('');
+            $('#Age').val('');
+            $('#mmrDiv').hide();
+            $('#patientModalLabel').text('Add Patient');
+            $('#saveResult').html('');
+            $('#patientModal').modal('show');
+        });
+
+        $('#DOB').on('change', function () {
+            const dobVal = $(this).val();
+            if (!dobVal) { $('#Age').val(''); return; }
+            const dob = new Date(dobVal);
+            const today = new Date();
+            let age = today.getFullYear() - dob.getFullYear();
+            const m = today.getMonth() - dob.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+            $('#Age').val(age);
+        });
+
+        $(document).on('click', '.btn-edit', function () {
+            const id = $(this).data('id');
+            $.get('/RecepModal/GetPatientById', { id: id }, function (p) {
+                if (!p) return alert('Patient not found');
+                $('#PatientId').val(p.patientId);
+                $('#MMRNumber').val(p.mmrNumber);
+                $('#FullName').val(p.fullName);
+                $('#Gender').val(p.gender);
+                $('#DOB').val(p.dob ? p.dob.split('T')[0] : '');
+                $('#Phone').val(p.phone);
+                $('#Address').val(p.address);
+                $('#Membership').val(p.membership);
+                $('#Age').val(p.dob ? new Date().getFullYear() - new Date(p.dob).getFullYear() : '');
+                $('#mmrDiv').show();
+                $('#patientModalLabel').text('Edit Patient');
+                $('#saveResult').html('');
+                $('#patientModal').modal('show');
+            });
+        });
+
+        $('#patientForm').submit(function (e) {
             e.preventDefault();
-            $.post("@Url.Action("AddPatient", "RecepModal")", $(this).serialize(), function(res){
-                if(res.success){
-                    alert("Patient added successfully!");
-                    location.reload();
-                } else{
-                    alert("Error: " + res.message);
-                }
+            const patient = {
+                PatientId: $('#PatientId').val() || 0,
+                FullName: $('#FullName').val(),
+                Gender: $('#Gender').val(),
+                DOB: $('#DOB').val(),
+                Phone: $('#Phone').val(),
+                Address: $('#Address').val(),
+                Membership: $('#Membership').val()
+            };
+            const url = patient.PatientId == 0 ? '/RecepModal/AddPatient' : '/RecepModal/EditPatient';
+            $.ajax({
+                url: url,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(patient),
+                success: function (res) {
+                    if (res.success) {
+                        $('#saveResult').html('<div class="alert alert-success">' + res.message + (res.mmr ? ' — MMR: ' + res.mmr : '') + '</div>');
+                        setTimeout(function () { $('#patientModal').modal('hide'); loadPatients(); }, 800);
+                    } else alert(res.message || 'Invalid data');
+                },
+                error: function (xhr) { alert('Error: ' + xhr.responseText); }
             });
         });
 
-        // EDIT PATIENT - load old values
-        $(".editBtn").click(function(){
-            var id = $(this).data("id");
-            $.get("@Url.Action("EditPatient", "RecepModal")", { id: id }, function(res){
-                if(!res.success){
-                    alert(res.message);
-                    return;
-                }
-
-                $("#editPatientId").val(res.PatientId);
-                $("#editMMRNumber").val(res.MMRNumber || "");
-                $("#editFullName").val(res.FullName || "");
-                $("#editGender").val(res.Gender || "");
-                $("#editAge").val(res.Age != null ? res.Age : "");
-                $("#editPhone").val(res.Phone || "");
-                $("#editDOB").val(res.DOB || "");
-                $("#editAddress").val(res.Address || "");
-                $("#editMembershipId").val(res.MembershipId != null ? res.MembershipId : "");
-                $("#editIsActive").prop("checked", res.IsActive);
-
-                var editModal = new bootstrap.Modal(document.getElementById('editPatientModal'));
-                editModal.show();
+        $(document).on('click', '.btn-delete', function () {
+            if (!confirm('Are you sure?')) return;
+            const id = $(this).data('id');
+            $.post('/RecepModal/DeletePatient', { id: id }, function (res) {
+                alert(res.message);
+                loadPatients();
             });
         });
-
-        // UPDATE PATIENT
-        $("#editPatientForm").submit(function(e){
-            e.preventDefault();
-            $.post("@Url.Action("UpdatePatient", "RecepModal")", $(this).serialize(), function(res){
-                if(res.success){
-                    alert("Patient updated successfully!");
-                    location.reload();
-                } else{
-                    alert("Error: " + res.message);
-                }
-            });
-        });
-
-        // DELETE PATIENT
-        $(".deleteBtn").click(function(){
-            var id = $(this).data("id");
-            if(!confirm("Are you sure you want to delete this patient?")) return;
-            $.post("@Url.Action("DeletePatient", "RecepModal")", { patientId: id }, function(res){
-                if(res.success){
-                    alert("Deleted successfully!");
-                    location.reload();
-                } else{
-                    alert("Error: " + res.message);
-                }
-            });
-        });
-    </script>
-}
+    })();
+</script>

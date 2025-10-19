@@ -1,13 +1,14 @@
 ﻿using ClinicManagementSystem.Models;
-using System;
 using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Interfaces
 {
     public interface IAppointmentService
     {
-        int BookAppointment(Appointment appointment);
-        IEnumerable<Appointment> GetAppointmentsByPatientMMR(string mmr);
-        IEnumerable<Appointment> GetAllAppointments();
+        IEnumerable<Appointment> GetAppointments();
+        Appointment? GetAppointmentById(int id);
+        void AddAppointment(Appointment appointment);
+        void UpdateAppointment(Appointment appointment);
+        void DeleteAppointment(int id);
     }
 }

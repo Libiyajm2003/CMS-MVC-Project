@@ -1,53 +1,27 @@
 ﻿using ClinicManagementSystem.Models;
-using ClinicManagementSystem.Repositories;
+using ClinicManagementSystem.Repositories.Interfaces;
+using ClinicManagementSystem.Services.Interfaces;
 using System.Collections.Generic;
 
-namespace ClinicManagementSystem.Services
+namespace ClinicManagementSystem.Services.Implementations
 {
     public class PatientServiceImpl : IPatientService
     {
-        private readonly IPatientRepository _patientRepo;
+        private readonly IPatientRepository _patientRepository;
 
-        public PatientServiceImpl(IPatientRepository patientRepo)
+        public PatientServiceImpl(IPatientRepository patientRepository)
         {
-            _patientRepo = patientRepo;
+            _patientRepository = patientRepository;
         }
 
-        public string AddPatient(Patient patient)
-        {
-            // You can add extra validations or business logic here
-            return _patientRepo.AddPatient(patient);
-        }
+        public IEnumerable<Patient> GetPatients(string? search = null) => _patientRepository.GetAllPatients(search);
 
-        public void EditPatient(Patient patient)
-        {
-            // Optional: Validate fields before update
-            _patientRepo.EditPatient(patient);
-        }
+        public Patient? GetPatientById(int id) => _patientRepository.GetPatientById(id);
 
-        public void DeletePatient(int patientId)
-        {
-            _patientRepo.DeletePatient(patientId);
-        }
+        public void AddPatient(Patient patient) => _patientRepository.AddPatient(patient);
 
-        public Patient? GetPatientById(int patientId)
-        {
-            return _patientRepo.GetPatientById(patientId);
-        }
+        public void UpdatePatient(Patient patient) => _patientRepository.UpdatePatient(patient);
 
-        public IEnumerable<Patient> GetAllPatients()
-        {
-            return _patientRepo.GetAllPatients();
-        }
-
-        public void MarkVisited(int patientId)
-        {
-            var patient = _patientRepo.GetPatientById(patientId);
-            if (patient != null)
-            {
-                patient.IsVisited = true;
-                _patientRepo.EditPatient(patient);
-            }
-        }
+        public void DeletePatient(int id) => _patientRepository.DeletePatient(id);
     }
 }

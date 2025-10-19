@@ -1,21 +1,27 @@
-﻿using ClinicManagementSystem.Repositories;
-using ClinicManagementSystem.Services;
+﻿using ClinicManagementSystem.Repositories.Interfaces;
+using ClinicManagementSystem.Repositories.Implementations;
+using ClinicManagementSystem.Services.Interfaces;
+using ClinicManagementSystem.Services.Implementations;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add MVC support
+// Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// Register repositories (ADO.NET implementation)
+// Add Configuration for DB Connection
+builder.Services.AddSingleton<IConfiguration>(builder.Configuration);
+
+// Register Repositories
 builder.Services.AddScoped<IPatientRepository, PatientRepositoryImpl>();
 builder.Services.AddScoped<IAppointmentRepository, AppointmentRepositoryImpl>();
 builder.Services.AddScoped<IMembershipRepository, MembershipRepositoryImpl>();
+builder.Services.AddScoped<IReceptionistRepository, ReceptionistRepositoryImpl>();
 
-// Register services (ADO.NET implementation)
+// Register Services
 builder.Services.AddScoped<IPatientService, PatientServiceImpl>();
 builder.Services.AddScoped<IAppointmentService, AppointmentServiceImpl>();
 builder.Services.AddScoped<IMembershipService, MembershipServiceImpl>();
-builder.Services.AddScoped<IReceptionistService, ReceptionistServiceImpl>(); // << add this
+builder.Services.AddScoped<IReceptionistService, ReceptionistServiceImpl>();
 
 var app = builder.Build();
 
@@ -26,8 +32,11 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseHttpsRedirection();
 app.UseStaticFiles();
+
 app.UseRouting();
+
 app.UseAuthorization();
 
 // Default route
