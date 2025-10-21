@@ -11,7 +11,7 @@ namespace ClinicManagementSystem.Repositories.Implementations
 
         public PatientRepositoryImpl(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("CmsASPDb");
+            _connectionString = configuration.GetConnectionString("MVCConnectionString");
         }
 
         public IEnumerable<Patient> GetAllPatients(string? search = null)

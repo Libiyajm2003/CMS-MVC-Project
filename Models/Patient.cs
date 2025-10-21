@@ -12,8 +12,9 @@ namespace ClinicManagementSystem.Models
         [StringLength(10)]
         public string MMRNumber { get; set; } = string.Empty; // auto-generated, read-only
 
-        [Required]
-        [StringLength(100)]
+        [Required(ErrorMessage = "Full Name is required")]
+        [StringLength(50, ErrorMessage = "Full Name cannot be longer than 50 characters")]
+        [RegularExpression(@"^[a-zA-Z\s]+$", ErrorMessage = "Full Name can only contain letters and spaces")]
         public string FullName { get; set; } = string.Empty;
 
         [Required]
@@ -35,22 +36,24 @@ namespace ClinicManagementSystem.Models
                 return 0;
             }
         }
-
         [Required(ErrorMessage = "Phone is required")]
-        [RegularExpression(@"^\d{10,11}$", ErrorMessage = "Phone must be 10 or 11 digits")]
+        [RegularExpression(@"^\d{10}$", ErrorMessage = "Phone must be exactly 10 digits")]
         public string Phone { get; set; } = string.Empty;
-
 
 
         [StringLength(250)]
         public string? Address { get; set; }
 
         [StringLength(50)]
-        public string? Membership { get; set; }  // Silver, Gold, etc. optional
+        public string? Membership { get; set; } // Silver, Gold, etc. optional
+
+        // Add this property to link to DB
+        public int? MembershipId { get; set; }
 
         public bool IsActive { get; set; } = true;
 
         [DataType(DataType.Date)]
+        [Required(ErrorMessage = "Date of Birth is required")]
         public DateTime? DOB { get; set; }
     }
 }

@@ -11,7 +11,7 @@ namespace ClinicManagementSystem.Repositories.Implementations
 
         public AppointmentRepositoryImpl(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("CmsASPDb");
+            _connectionString = configuration.GetConnectionString("MVCConnectionString");
         }
 
         public IEnumerable<Appointment> GetAllAppointments()

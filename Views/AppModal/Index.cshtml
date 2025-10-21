@@ -1,108 +1,39 @@
-﻿@model IEnumerable<ClinicManagementSystem.Models.Appointment>
+﻿@model ClinicManagementSystem.Models.Appointment
 
-@{
-    ViewData["Title"] = "Appointment Dashboard";
-}
+<h2>Add Appointment</h2>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" />
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
-
-<div class="container mt-4">
-    <h2>Appointments</h2>
+<form asp-action="Add" method="post">
+    <div class="mb-3">
+        <label asp-for="PatientMMR" class="form-label">Patient MMR</label>
+        <input asp-for="PatientMMR" class="form-control" />
+        <span asp-validation-for="PatientMMR" class="text-danger"></span>
+    </div>
 
     <div class="mb-3">
-        <button class="btn btn-primary" id="btnBookAppointment">Book Appointment</button>
+        <label asp-for="DoctorId" class="form-label">Doctor ID</label>
+        <input asp-for="DoctorId" class="form-control" />
+        <span asp-validation-for="DoctorId" class="text-danger"></span>
     </div>
 
-    <!-- Appointment Table -->
-    <div id="appointmentTableContainer">
-        <table class="table table-bordered table-striped">
-            <thead>
-                <tr>
-                    <th>Token No</th>
-                    <th>Patient MMR</th>
-                    <th>Doctor Id</th>
-                    <th>Date</th>
-                    <th>Time Slot</th>
-                    <th>Consultation Type</th>
-                    <th>Booked By (UserId)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var a in Model)
-                {
-                    <tr>
-                        <td>@a.TokenNo</td>
-                        <td>@a.PatientMMR</td>
-                        <td>@a.DoctorId</td>
-                        <td>@a.AppointmentDate.ToString("yyyy-MM-dd")</td>
-                        <td>@a.TimeSlot</td>
-                        <td>@a.ConsultationType</td>
-                        <td>@a.UserId</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div class="mb-3">
+        <label asp-for="AppointmentDate" class="form-label">Appointment Date</label>
+        <input asp-for="AppointmentDate" type="date" class="form-control" />
+        <span asp-validation-for="AppointmentDate" class="text-danger"></span>
     </div>
-</div>
 
-<!-- Appointment Modal -->
-<div class="modal fade" id="appointmentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content" id="appointmentModalContent">
-            <div class="modal-header">
-                <h5 class="modal-title">Book Appointment</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <form id="appointmentForm">
-                    <input type="hidden" name="PatientMMR" id="AppPatientMMR" />
-                    <div class="mb-3">
-                        <label>Appointment Date</label>
-                        <input type="date" class="form-control" name="AppointmentDate" id="AppointmentDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" required />
-                    </div>
-                    <div class="mb-3">
-                        <label>Time Slot</label>
-                        <input type="text" class="form-control" name="TimeSlot" required />
-                    </div>
-                    <div class="mb-3">
-                        <label>Consultation Type</label>
-                        <input type="text" class="form-control" name="ConsultationType" required />
-                    </div>
-                    <div class="mb-3">
-                        <label>Doctor Id</label>
-                        <input type="number" class="form-control" name="DoctorId" required />
-                    </div>
-                    <div class="mb-3">
-                        <label>User Id (Receptionist)</label>
-                        <input type="number" class="form-control" name="UserId" value="1" required />
-                    </div>
-                    <button type="submit" class="btn btn-primary">Book Appointment</button>
-                </form>
-            </div>
-        </div>
+    <div class="mb-3">
+        <label asp-for="TimeSlot" class="form-label">Time Slot</label>
+        <input asp-for="TimeSlot" class="form-control" />
+        <span asp-validation-for="TimeSlot" class="text-danger"></span>
     </div>
-</div>
 
-<script>
-    $(document).ready(function () {
-        // Open Appointment Modal
-        $('#btnBookAppointment').click(function () {
-            $('#appointmentForm')[0].reset();
-            $('#appointmentModal').modal('show');
-        });
+    <div class="mb-3">
+        <label asp-for="ConsultationType" class="form-label">Consultation Type</label>
+        <input asp-for="ConsultationType" class="form-control" />
+        <span asp-validation-for="ConsultationType" class="text-danger"></span>
+    </div>
 
-        // Submit Appointment Form
-        $('#appointmentForm').submit(function (e) {
-            e.preventDefault();
-            $.post('/AppModal/BookAppointment', $(this).serialize(), function (res) {
-                alert(res.message);
-                if (res.success) {
-                    $('#appointmentModal').modal('hide');
-                    location.reload(); // refresh table to show new appointment
-                }
-            });
-        });
-    });
-</script>
+    <input type="hidden" asp-for="UserId" value="1" /> <!-- replace 1 with logged-in receptionist -->
+
+    <button type="submit" class="btn btn-primary">Save</button>
+</form>

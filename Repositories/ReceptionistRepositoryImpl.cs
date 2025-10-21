@@ -1,5 +1,6 @@
 ﻿using ClinicManagementSystem.Models;
 using ClinicManagementSystem.Repositories.Interfaces;
+using System.Data.SqlClient;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -37,7 +38,7 @@ namespace ClinicManagementSystem.Repositories.Implementations
                                 Gender = rdr["Gender"].ToString(),
                                 Phone = rdr["Phone"].ToString(),
                                 Address = rdr["Address"].ToString(),
-                                Membership = rdr["MembershipType"] != DBNull.Value ? rdr["MembershipType"].ToString() : null,
+                                MembershipId = rdr["MembershipId"] != DBNull.Value ? Convert.ToInt32(rdr["MembershipId"]) : null,
                                 DOB = rdr["DOB"] != DBNull.Value ? Convert.ToDateTime(rdr["DOB"]) : null,
                                 IsActive = Convert.ToBoolean(rdr["IsActive"])
                             });
@@ -54,8 +55,7 @@ namespace ClinicManagementSystem.Repositories.Implementations
             using (SqlConnection con = new SqlConnection(_connectionString))
             {
                 con.Open();
-                using (SqlCommand cmd = new SqlCommand(
-                    "SELECT * FROM TblAppointment WHERE UserId = @UserId AND IsActive = 1", con))
+                using (SqlCommand cmd = new SqlCommand("SELECT * FROM TblAppointment WHERE UserId = @UserId AND IsActive = 1", con))
                 {
                     cmd.Parameters.AddWithValue("@UserId", userId);
 

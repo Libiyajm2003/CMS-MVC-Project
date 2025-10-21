@@ -1,7 +1,8 @@
-﻿using ClinicManagementSystem.Repositories.Interfaces;
+﻿using ClinicManagementSystem.Repositories;
 using ClinicManagementSystem.Repositories.Implementations;
-using ClinicManagementSystem.Services.Interfaces;
+using ClinicManagementSystem.Repositories.Interfaces;
 using ClinicManagementSystem.Services.Implementations;
+using ClinicManagementSystem.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 

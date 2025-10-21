@@ -12,7 +12,7 @@ namespace ClinicManagementSystem.Repositories.Implementations
 
         public MembershipRepositoryImpl(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("CmsASPDb");
+            _connectionString = configuration.GetConnectionString("MVCConnectionString");
         }
 
         public IEnumerable<Membership> GetAllMemberships()

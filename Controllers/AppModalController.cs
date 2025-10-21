@@ -1,72 +1,69 @@
 ﻿using ClinicManagementSystem.Models;
+using ClinicManagementSystem.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using System.Data;
-using System.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
+using System.Linq;
 
 namespace ClinicManagementSystem.Controllers
 {
     public class AppModalController : Controller
     {
-        private readonly string _connectionString;
+        private readonly IAppointmentService _appointmentService;
 
-        public AppModalController(IConfiguration configuration)
+        public AppModalController(IAppointmentService appointmentService)
         {
-            _connectionString = configuration.GetConnectionString("MVCConnectionString");
+            _appointmentService = appointmentService;
         }
 
-        // Main Index page
+        // Show all appointments
         public IActionResult Index()
         {
-            // This page will load the appointment modal via AJAX
+            var appointments = _appointmentService.GetAppointments();
+            return View(appointments);
+        }
+
+        // Show form to add appointment
+        public IActionResult Add(int patientId)
+        {
+            // If you want, you can pass patient info to prefill form
+            ViewBag.PatientId = patientId;
             return View();
         }
 
-        // Load Appointment Modal Partial
-        public IActionResult GetAppointmentModal()
-        {
-            return PartialView("_AppointmentModalPartial");
-        }
-
-        // Book Appointment (Modal POST)
         [HttpPost]
-        public IActionResult BookAppointment(Appointment model)
+        public IActionResult Add(Appointment model)
         {
-            if (!ModelState.IsValid)
-                return BadRequest("Invalid data");
-
-            // Only allow booking for today or tomorrow
-            if (model.AppointmentDate.Date < DateTime.Today || model.AppointmentDate.Date > DateTime.Today.AddDays(1))
+            if (ModelState.IsValid)
             {
-                return Json(new { success = false, message = "Appointment can only be booked for today or tomorrow." });
+                _appointmentService.AddAppointment(model);
+                return RedirectToAction("Index");
             }
-
-            using (SqlConnection con = new SqlConnection(_connectionString))
-            {
-                con.Open();
-                using (SqlCommand cmd = new SqlCommand("sp_AddAppointment", con))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("@PatientMMR", model.PatientMMR);
-                    cmd.Parameters.AddWithValue("@DoctorId", model.DoctorId);
-                    cmd.Parameters.AddWithValue("@AppointmentDate", model.AppointmentDate);
-                    cmd.Parameters.AddWithValue("@TimeSlot", model.TimeSlot);
-                    cmd.Parameters.AddWithValue("@ConsultationType", model.ConsultationType);
-                    cmd.Parameters.AddWithValue("@UserId", model.UserId);
-
-                    SqlParameter appIdParam = new SqlParameter("@AppointmentId", SqlDbType.Int) { Direction = ParameterDirection.Output };
-                    SqlParameter tokenParam = new SqlParameter("@TokenNo", SqlDbType.Int) { Direction = ParameterDirection.Output };
-                    cmd.Parameters.Add(appIdParam);
-                    cmd.Parameters.Add(tokenParam);
-
-                    cmd.ExecuteNonQuery();
-                    int token = (int)tokenParam.Value;
-
-                    return Json(new { success = true, message = $"Appointment booked successfully. Token No: {token}" });
-                }
-            }
+            return View(model);
         }
 
-        // Optional: You can add more CRUD operations here later, like EditAppointment or DeleteAppointment
+        // Edit appointment
+        public IActionResult Edit(int id)
+        {
+            var appointment = _appointmentService.GetAppointmentById(id);
+            if (appointment == null) return NotFound();
+            return View(appointment);
+        }
+
+        [HttpPost]
+        public IActionResult Edit(Appointment model)
+        {
+            if (ModelState.IsValid)
+            {
+                _appointmentService.UpdateAppointment(model);
+                return RedirectToAction("Index");
+            }
+            return View(model);
+        }
+
+        // Delete appointment
+        public IActionResult Delete(int id)
+        {
+            _appointmentService.DeleteAppointment(id);
+            return RedirectToAction("Index");
+        }
     }
 }
